@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Astray Arena — Laberintos 3D Infinitos y Multijugador P2P</title>
+    <meta name="description" content="Laberintos 3D infinitos procedurales con física en tiempo real, modo libre y multijugador P2P por equipos (2x8) con sala de administración y resultados en línea." />
+    <meta name="theme-color" content="#070a11" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icono/icon-192.png" />
+    <meta property="og:title" content="Astray Arena — Laberintos 3D Infinitos y Multijugador P2P" />
+    <meta property="og:description" content="Explora laberintos infinitos en modo libre o compite en 2 equipos de hasta 8 jugadores vía PeerJS con panel de administración en tiempo real." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Oxanium:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./css/main.css" />
+  </head>
+  <body>
+    <!-- Full-viewport 3D WebGL Stage -->
+    <div id="webgl-stage" aria-label="Arena 3D del laberinto"></div>
+
+    <!-- Main Menu / Lobby / Join Overlay -->
+    <main id="shell-overlay" class="shell-overlay">
+      <div class="shell-frame">
+        <header class="brand-header">
+          <div class="brand-mark">
+            <span class="brand-glyph" aria-hidden="true"></span>
+            <div>
+              <h1 class="brand-title">ASTRAY ARENA</h1>
+              <p class="brand-subtitle">Laberintos 3D procedurales · Física en tiempo real · Red P2P</p>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button id="btn-install-app" type="button" class="btn-ghost btn-sm" title="Instalar Astray Arena" hidden>Instalar app</button>
+            <button id="btn-theme-toggle" type="button" class="btn-ghost btn-sm theme-toggle-btn" title="Cambiar entre modo claro y oscuro">
+              Modo Claro
+            </button>
+            <nav class="mode-tabs" role="tablist" aria-label="Modos de acceso">
+              <button type="button" class="mode-tab is-active" data-tab="solo" role="tab" aria-selected="true">Modo Libre</button>
+              <button type="button" class="mode-tab" data-tab="join" role="tab" aria-selected="false">Unirse a Sala</button>
+              <button type="button" class="mode-tab" data-tab="admin" role="tab" aria-selected="false">Crear Sala (Admin)</button>
+              <button type="button" class="mode-tab" data-tab="rules" role="tab" aria-selected="false">Reglas</button>
+            </nav>
+          </div>
+        </header>
+
+        <!-- TAB 1: MODO LIBRE (SOLO INFINITO) -->
+        <section id="panel-solo" class="mode-panel is-active" role="tabpanel">
+          <div class="panel-grid">
+            <div class="panel-primary">
+              <h2 class="section-heading">Exploración Infinita en Solitario</h2>
+              <p class="section-copy">
+                Cada partida genera un laberinto procedural continuo sin fin en todas las direcciones.
+                Enciende balizas de sector, encadena rutas y supera tu récord sin límites de tamaño.
+              </p>
+
+              <div class="form-row-2">
+                <label class="field">
+                  <span class="field-label">Semilla del mundo</span>
+                  <div class="input-with-action">
+                    <input id="solo-seed-input" type="text" maxlength="32" placeholder="Aleatoria en cada partida" />
+                    <button id="btn-solo-random-seed" type="button" class="btn-ghost" title="Generar semilla aleatoria">Nueva</button>
+                  </div>
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Arquitectura del laberinto</span>
+                  <select id="solo-style-select">
+                    <option value="infinite-braid" selected>Infinito con atajos (Fluido)</option>
+                    <option value="infinite-pure">Infinito clásico (Un solo camino)</option>
+                    <option value="infinite-chambers">Infinito con cámaras abiertas</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="form-row-2">
+                <label class="field">
+                  <span class="field-label">Atmósfera e iluminación</span>
+                  <select id="solo-lighting-select">
+                    <option value="torch" selected>Antorcha dinámica + niebla</option>
+                    <option value="bright">Iluminación táctica completa</option>
+                    <option value="abyss">Abismo profundo (Alta tensión)</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Cámara inicial</span>
+                  <select id="solo-camera-select">
+                    <option value="chase" selected>Seguimiento cercano</option>
+                    <option value="tactical">Vista táctica elevada</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="action-bar">
+                <button id="btn-start-solo" type="button" class="btn-primary">
+                  Iniciar Exploración Infinita
+                </button>
+              </div>
+            </div>
+
+            <aside class="panel-aside">
+              <h3 class="aside-heading">Tus Récords Locales</h3>
+              <dl class="stat-list">
+                <div class="stat-item">
+                  <dt>Máx. sectores en una sesión</dt>
+                  <dd id="solo-best-sectors" class="num">0</dd>
+                </div>
+                <div class="stat-item">
+                  <dt>Mejor puntuación libre</dt>
+                  <dd id="solo-best-score" class="num">0</dd>
+                </div>
+                <div class="stat-item">
+                  <dt>Balizas totales encendidas</dt>
+                  <dd id="solo-total-beacons" class="num">0</dd>
+                </div>
+                <div class="stat-item">
+                  <dt>Última semilla jugada</dt>
+                  <dd id="solo-last-seed" class="num mono-small">—</dd>
+                </div>
+              </dl>
+              <div class="controls-legend">
+                <span class="legend-title">Controles</span>
+                <p>Flechas, <strong>WASD</strong> o <strong>H J K L</strong> para rodar · <strong>C</strong> cambiar cámara · <strong>M</strong> silenciar · <strong>Esc</strong> pausa</p>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- TAB 2: UNIRSE A SALA (JUGADOR P2P) -->
+        <section id="panel-join" class="mode-panel" role="tabpanel" hidden>
+          <div class="panel-grid">
+            <div class="panel-primary">
+              <h2 class="section-heading">Unirse a Partida por Equipos (P2P)</h2>
+              <p class="section-copy">
+                Conéctate directamente con el administrador mediante código de sala PeerJS.
+                Dos equipos de hasta 8 jugadores compiten simultáneamente en el mismo laberinto sincronizado.
+              </p>
+
+              <div class="form-row-2">
+                <label class="field">
+                  <span class="field-label">Código de sala</span>
+                  <input id="join-room-input" type="text" maxlength="24" placeholder="Ej: ASTRAY-4829" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Tu nombre en la arena</span>
+                  <input id="join-name-input" type="text" maxlength="18" placeholder="Piloto" />
+                </label>
+              </div>
+
+              <div class="field">
+                <span class="field-label">Equipo preferido (Máx. 8 por equipo)</span>
+                <div class="team-picker">
+                  <button type="button" class="team-choice is-selected" data-team="red">
+                    <span class="team-swatch swatch-red"></span>
+                    <span>
+                      <strong>Equipo Rojo</strong>
+                      <small>Escuadrón Carmesí</small>
+                    </span>
+                  </button>
+                  <button type="button" class="team-choice" data-team="blue">
+                    <span class="team-swatch swatch-blue"></span>
+                    <span>
+                      <strong>Equipo Azul</strong>
+                      <small>Escuadrón Cobalto</small>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="join-status-box" class="notice-bar" hidden></div>
+
+              <div class="action-bar">
+                <button id="btn-connect-room" type="button" class="btn-primary">
+                  Conectar a la Sala
+                </button>
+                <button id="btn-disconnect-room" type="button" class="btn-ghost" hidden>
+                  Salir de la Sala
+                </button>
+              </div>
+            </div>
+
+            <aside class="panel-aside">
+              <h3 class="aside-heading">Estado de la Sala</h3>
+              <div id="player-lobby-empty" class="empty-note">
+                Ingresa el código proporcionado por el administrador para ver los equipos, la configuración de la partida y esperar el inicio.
+              </div>
+              <div id="player-lobby-info" hidden>
+                <div class="lobby-meta-row">
+                  <span>Sala: <strong id="pl-room-code" class="num">—</strong></span>
+                  <span>Modo: <strong id="pl-mode-label">—</strong></span>
+                </div>
+                <div class="lobby-teams-mini">
+                  <div class="mini-team team-red-border">
+                    <div class="mini-team-head">
+                      <span>Equipo Rojo</span>
+                      <span id="pl-red-count" class="num">0/8</span>
+                    </div>
+                    <ul id="pl-red-list" class="mini-roster"></ul>
+                  </div>
+                  <div class="mini-team team-blue-border">
+                    <div class="mini-team-head">
+                      <span>Equipo Azul</span>
+                      <span id="pl-blue-count" class="num">0/8</span>
+                    </div>
+                    <ul id="pl-blue-list" class="mini-roster"></ul>
+                  </div>
+                </div>
+                <div class="player-lobby-actions">
+                  <button id="btn-player-switch-team" type="button" class="btn-ghost">Cambiar de equipo</button>
+                  <button id="btn-player-ready" type="button" class="btn-secondary">Marcar Listo</button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- TAB 3: CREAR SALA (ADMIN & RESULTADOS EN LÍNEA) -->
+        <section id="panel-admin" class="mode-panel" role="tabpanel" hidden>
+          <div id="admin-setup-view" class="panel-grid">
+            <div class="panel-primary">
+              <h2 class="section-heading">Centro de Administración de Sala</h2>
+              <p class="section-copy">
+                Crea una sala P2P como anfitrión y árbitro. Configura las reglas del laberinto, organiza hasta
+                16 jugadores en 2 equipos de 8 y supervisa el desarrollo y los resultados en línea en tiempo real.
+              </p>
+
+              <div class="form-row-2">
+                <label class="field">
+                  <span class="field-label">Nombre del Administrador</span>
+                  <input id="admin-name-input" type="text" maxlength="18" value="Admin" />
+                </label>
+                <label class="field">
+                  <span class="field-label">Código de sala (Opcional)</span>
+                  <input id="admin-room-input" type="text" maxlength="20" placeholder="Auto: ASTRAY-XXXX" />
+                </label>
+              </div>
+
+              <div class="form-row-2">
+                <label class="field">
+                  <span class="field-label">Modo de competición</span>
+                  <select id="admin-mode-select">
+                    <option value="conquest" selected>Conquista Infinita (Balizas por equipos)</option>
+                    <option value="race">Carrera al Portal (Meta compartida)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Tamaño / Escala</span>
+                  <select id="admin-size-select">
+                    <option value="infinite" selected>Laberinto Infinito (Chunks continuos)</option>
+                    <option value="19">Arena Táctica (19 × 19)</option>
+                    <option value="27">Arena Grande (27 × 27)</option>
+                    <option value="37">Mega Laberinto (37 × 37)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="form-row-2">
+                <label class="field">
+                  <span class="field-label">Duración de la ronda</span>
+                  <select id="admin-duration-select">
+                    <option value="180">3 minutos</option>
+                    <option value="300" selected>5 minutos</option>
+                    <option value="480">8 minutos</option>
+                    <option value="0">Sin límite de tiempo</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Semilla inicial</span>
+                  <div class="input-with-action">
+                    <input id="admin-seed-input" type="text" maxlength="28" placeholder="Aleatoria" />
+                    <button id="btn-admin-random-seed" type="button" class="btn-ghost">Nueva</button>
+                  </div>
+                </label>
+              </div>
+
+              <div id="admin-status-box" class="notice-bar" hidden></div>
+
+              <div class="action-bar">
+                <button id="btn-create-room" type="button" class="btn-primary">
+                  Abrir Sala P2P como Admin
+                </button>
+              </div>
+            </div>
+
+            <aside class="panel-aside">
+              <h3 class="aside-heading">Capacidades del Árbitro</h3>
+              <ul class="capability-list">
+                <li><strong>2 Equipos × 8 Jugadores:</strong> Control de cupo automático y cambio o balanceo manual de escuadrones.</li>
+                <li><strong>Radar en Vivo:</strong> Mapa táctico en tiempo real con la posición exacta de los 16 jugadores.</li>
+                <li><strong>Resultados en Línea:</strong> Tabla de posiciones instantánea, historial de rondas y exportación CSV.</li>
+                <li><strong>Sin Servidores Centrales:</strong> Comunicación directa WebRTC vía PeerJS desde tu navegador.</li>
+              </ul>
+            </aside>
+          </div>
+
+          <!-- ACTIVE ADMIN CONSOLE -->
+          <div id="admin-console-view" class="admin-console" hidden>
+            <div class="admin-topbar">
+              <div class="admin-room-id-block">
+                <span class="meta-label">SALA ACTIVA</span>
+                <strong id="adm-room-code" class="room-code-display num">—</strong>
+                <button id="btn-copy-code" type="button" class="btn-ghost btn-xs">Copiar código</button>
+                <button id="btn-copy-link" type="button" class="btn-ghost btn-xs">Copiar enlace</button>
+              </div>
+              <div class="admin-match-controls">
+                <span id="adm-phase-label" class="phase-label">EN ESPERA</span>
+                <span id="adm-timer-display" class="timer-display num">05:00</span>
+                <button id="btn-adm-start" type="button" class="btn-primary btn-sm">Iniciar Partida</button>
+                <button id="btn-adm-pause" type="button" class="btn-ghost btn-sm" hidden>Pausar</button>
+                <button id="btn-adm-new-maze" type="button" class="btn-secondary btn-sm">Nuevo Laberinto</button>
+                <button id="btn-adm-spectate" type="button" class="btn-ghost btn-sm">Vista 3D</button>
+                <button id="btn-adm-close-room" type="button" class="btn-danger btn-sm">Cerrar Sala</button>
+              </div>
+            </div>
+
+            <div class="admin-body-grid">
+              <!-- LEFT: TEAMS & LIVE STANDINGS -->
+              <div class="admin-left-col">
+                <div class="team-score-banner">
+                  <div class="score-team-card team-red-card">
+                    <div class="score-team-head">
+                      <span>EQUIPO ROJO</span>
+                      <span id="adm-red-slots" class="num">0/8</span>
+                    </div>
+                    <div id="adm-red-score" class="team-big-score num">0</div>
+                  </div>
+                  <div class="score-vs">VS</div>
+                  <div class="score-team-card team-blue-card">
+                    <div class="score-team-head">
+                      <span>EQUIPO AZUL</span>
+                      <span id="adm-blue-slots" class="num">0/8</span>
+                    </div>
+                    <div id="adm-blue-score" class="team-big-score num">0</div>
+                  </div>
+                </div>
+
+                <div class="admin-toolbar-row">
+                  <div class="inline-controls">
+                    <label class="compact-field">
+                      <span>Modo</span>
+                      <select id="adm-live-mode">
+                        <option value="conquest">Conquista Infinita</option>
+                        <option value="race">Carrera al Portal</option>
+                      </select>
+                    </label>
+                    <label class="compact-field">
+                      <span>Escala</span>
+                      <select id="adm-live-size">
+                        <option value="infinite">Infinito</option>
+                        <option value="19">19×19</option>
+                        <option value="27">27×27</option>
+                        <option value="37">37×37</option>
+                      </select>
+                    </label>
+                    <label class="compact-field">
+                      <span>Tiempo</span>
+                      <select id="adm-live-duration">
+                        <option value="180">3m</option>
+                        <option value="300">5m</option>
+                        <option value="480">8m</option>
+                        <option value="0">Libre</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="inline-controls">
+                    <button id="btn-adm-balance" type="button" class="btn-ghost btn-xs">Balancear equipos</button>
+                    <button id="btn-adm-export-csv" type="button" class="btn-ghost btn-xs">Exportar CSV</button>
+                  </div>
+                </div>
+
+                <div class="table-wrap">
+                  <table class="roster-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Jugador</th>
+                        <th>Equipo</th>
+                        <th>Estado</th>
+                        <th class="align-right">Balizas / Metas</th>
+                        <th class="align-right">Puntos</th>
+                        <th class="align-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody id="adm-players-tbody">
+                      <tr>
+                        <td colspan="7" class="empty-cell">Esperando a que los jugadores se conecten usando el código de sala…</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="history-section">
+                  <div class="history-head">
+                    <h3>Historial de Rondas</h3>
+                    <span id="adm-seed-badge" class="num mono-small">Semilla: —</span>
+                  </div>
+                  <ul id="adm-history-list" class="history-list">
+                    <li class="empty-note">Aún no hay rondas finalizadas en esta sesión.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- RIGHT: LIVE RADAR MAP -->
+              <div class="admin-right-col">
+                <div class="radar-header">
+                  <h3>Radar Táctico en Vivo</h3>
+                  <span id="adm-radar-meta" class="num mono-small">0 jugadores activos</span>
+                </div>
+                <div class="radar-canvas-frame">
+                  <canvas id="adm-radar-canvas" width="460" height="460"></canvas>
+                </div>
+                <p class="radar-caption">
+                  Muestra paredes generadas, balizas disputadas y la trayectoria en vivo de ambos equipos.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: REGLAS DEL JUEGO -->
+        <section id="panel-rules" class="mode-panel" role="tabpanel" hidden>
+          <div class="rules-header-block">
+            <h2 class="section-heading">Reglas Oficiales de Astray Arena</h2>
+            <p class="section-copy">
+              Guía rápida de los modos de juego, puntuación, conexión directa PeerJS por equipos y controles en PC o móvil.
+            </p>
+          </div>
+
+          <div class="rules-grid">
+            <article class="rule-card">
+              <span class="rule-kicker">01 · EXPLORACIÓN SOLITARIA</span>
+              <h3>Modo Libre (Laberinto Infinito)</h3>
+              <ul class="rule-list">
+                <li><strong>Mundo continuo sin fin:</strong> Los sectores (chunks de 12 × 12) se generan proceduralmente en tiempo real hacia Norte, Sur, Este y Oeste usando la semilla elegida.</li>
+                <li><strong>Balizas de sector:</strong> Cada sector oculta un cristal dorado. Al rodar sobre él lo activas y sumas <strong>+100 pts</strong> más un bono progresivo de racha hasta +200 pts extra.</li>
+                <li><strong>Minimapa con brújula:</strong> Las celdas visitadas quedan marcadas y el indicador inferior señala distancia y rumbo hacia la baliza sin activar más cercana.</li>
+                <li><strong>Récords locales:</strong> Tus mejores marcas de sectores, puntuación y última semilla se guardan automáticamente en tu dispositivo.</li>
+              </ul>
+            </article>
+
+            <article class="rule-card">
+              <span class="rule-kicker">02 · MULTIJUGADOR P2P (2 × 8)</span>
+              <h3>Partidas por Equipos vía PeerJS</h3>
+              <ul class="rule-list">
+                <li><strong>Capacidad máxima:</strong> Hasta <strong>16 jugadores activos</strong> divididos en dos escuadrones: <strong>Equipo Rojo (máx. 8)</strong> y <strong>Equipo Azul (máx. 8)</strong>.</li>
+                <li><strong>Conquista Infinita:</strong> Ambos equipos exploran el mismo laberinto infinito simultáneamente. El primer jugador en tocar una baliza la reclama para su color y suma <strong>+100 pts</strong> al marcador del equipo.</li>
+                <li><strong>Carrera al Portal:</strong> Todos parten desde la zona inicial en un laberinto compartido hacia el portal verde de salida. El primero en cruzarlo gana <strong>+160 pts</strong> (bajando 15 pts por puesto hasta un mínimo de 25 pts).</li>
+                <li><strong>Cero servidores intermedios:</strong> La sincronización de posiciones, balizas y reloj ocurre por WebRTC directo entre el navegador del administrador y los jugadores.</li>
+              </ul>
+            </article>
+
+            <article class="rule-card">
+              <span class="rule-kicker">03 · SALA DEL ÁRBITRO</span>
+              <h3>Administración y Resultados en Línea</h3>
+              <ul class="rule-list">
+                <li><strong>Gestión de sala:</strong> El administrador crea el código o enlace directo, reasigna o balancea equipos y puede expulsar jugadores si es necesario.</li>
+                <li><strong>Control total de ronda:</strong> Puede iniciar, pausar, cambiar modo/tamaño/duración, generar un nuevo laberinto con otra semilla y abrir la <strong>Vista 3D</strong> de espectador.</li>
+                <li><strong>Radar táctico y CSV:</strong> El panel muestra en tiempo real las paredes, balizas disputadas, posición de los 16 jugadores, historial de rondas y descarga de resultados en CSV.</li>
+              </ul>
+            </article>
+
+            <article class="rule-card">
+              <span class="rule-kicker">04 · CONTROLES</span>
+              <h3>PC y Dispositivos Móviles</h3>
+              <ul class="rule-list">
+                <li><strong>En computadora:</strong> Usa las <strong>Flechas</strong>, <strong>WASD</strong> o <strong>H J K L</strong> para impulsar la esfera por inercia y rebotar en los muros.</li>
+                <li><strong>Atajos rápidos:</strong> Pulsa <strong>C</strong> para alternar entre cámara cercana y vista táctica elevada, <strong>M</strong> para silenciar el audio y <strong>Esc</strong> para volver al menú.</li>
+                <li><strong>En móvil o tablet:</strong> Al iniciar la partida aparece automáticamente un <strong>joystick táctil virtual</strong> en la esquina inferior derecha junto con botones táctiles y minimapa adaptable.</li>
+                <li><strong>Tema visual:</strong> Alterna entre <strong>Modo Claro</strong> y <strong>Modo Oscuro</strong> desde la cabecera o en plena partida.</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="action-bar">
+            <button id="btn-rules-go-solo" type="button" class="btn-primary">Probar Modo Libre</button>
+            <button id="btn-rules-go-join" type="button" class="btn-secondary">Unirse a una Sala</button>
+            <button id="btn-rules-go-admin" type="button" class="btn-ghost">Crear Sala (Admin)</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- IN-GAME FLOATING HUD (Shown during gameplay or Admin 3D Spectate) -->
+    <div id="game-hud" class="game-hud" hidden>
+      <!-- Top-Left Status Strip -->
+      <div class="hud-top-left">
+        <div class="hud-panel hud-primary-stat">
+          <div class="hud-row-head">
+            <span id="hud-mode-tag" class="hud-tag">MODO LIBRE</span>
+            <span id="hud-seed-tag" class="hud-muted num">—</span>
+          </div>
+          <div id="hud-score-block" class="hud-solo-metrics">
+            <div><span class="hud-label">SECTORES</span><strong id="hud-sectors" class="hud-value num">0</strong></div>
+            <div><span class="hud-label">PUNTOS</span><strong id="hud-score" class="hud-value num">0</strong></div>
+            <div><span class="hud-label">TIEMPO</span><strong id="hud-timer" class="hud-value num">00:00</strong></div>
+          </div>
+          <div id="hud-team-block" class="hud-team-metrics" hidden>
+            <div class="hud-team-pill-bar">
+              <span class="team-dot red"></span>
+              <span class="hud-label">ROJO</span>
+              <strong id="hud-red-score" class="hud-value num">0</strong>
+            </div>
+            <span class="hud-sep">·</span>
+            <div class="hud-team-pill-bar">
+              <span class="team-dot blue"></span>
+              <span class="hud-label">AZUL</span>
+              <strong id="hud-blue-score" class="hud-value num">0</strong>
+            </div>
+            <span class="hud-sep">·</span>
+            <div>
+              <strong id="hud-match-timer" class="hud-value num">05:00</strong>
+            </div>
+          </div>
+        </div>
+        <div id="hud-toast" class="hud-toast" hidden></div>
+      </div>
+
+      <!-- Top-Right Minimap & Quick Actions -->
+      <div class="hud-top-right">
+        <div class="hud-actions">
+          <button id="btn-hud-theme" type="button" class="hud-btn" title="Cambiar tema claro/oscuro">Tema</button>
+          <button id="btn-hud-camera" type="button" class="hud-btn" title="Cambiar vista (C)">Vista</button>
+          <button id="btn-hud-audio" type="button" class="hud-btn" title="Silenciar/Activar sonido (M)">Audio</button>
+          <button id="btn-hud-new-maze" type="button" class="hud-btn" title="Generar un nuevo laberinto" hidden>Nuevo</button>
+          <button id="btn-hud-admin-back" type="button" class="hud-btn" hidden>Panel Admin</button>
+          <button id="btn-hud-menu" type="button" class="hud-btn hud-btn-exit" title="Menú / Pausa (Esc)">Menú</button>
+        </div>
+        <div class="minimap-panel">
+          <canvas id="hud-minimap" width="176" height="176"></canvas>
+          <div class="minimap-footer">
+            <span id="hud-coords" class="num">X: 0 · Y: 0</span>
+            <span id="hud-compass" class="num">Baliza: —</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Controls Hint -->
+      <div id="hud-controls-hint" class="hud-bottom-left">
+        <span>Mover: <strong>Flechas</strong> / <strong>WASD</strong> / <strong>HJKL</strong></span>
+        <span class="hud-sep">·</span>
+        <span>Vista: <strong>C</strong></span>
+        <span class="hud-sep">·</span>
+        <span>Menú: <strong>Esc</strong></span>
+      </div>
+
+      <!-- Touch Virtual Pad (shown automatically on touch devices or small screens) -->
+      <div id="touch-pad" class="touch-pad" hidden>
+        <div id="touch-stick-base" class="touch-stick-base">
+          <div id="touch-stick-knob" class="touch-stick-knob"></div>
+        </div>
+      </div>
+
+      <!-- End-of-Round / Match Result Modal -->
+      <div id="round-modal" class="round-modal" hidden>
+        <div class="round-card">
+          <span id="round-kicker" class="hud-tag">RESULTADO DE RONDA</span>
+          <h2 id="round-winner-title" class="round-title">¡Partida Finalizada!</h2>
+          <p id="round-summary-text" class="round-subtitle"></p>
+          <div id="round-podium" class="round-podium"></div>
+          <div class="round-actions">
+            <button id="btn-round-continue" type="button" class="btn-primary">Continuar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WebGL Context / Fallback Message -->
+      <div id="webgl-error-banner" class="round-modal" hidden>
+        <div class="round-card">
+          <h2 class="round-title">Contexto WebGL no disponible</h2>
+          <p class="round-subtitle">Tu navegador suspendió o no soporta WebGL. Intenta recargar la página.</p>
+          <button type="button" class="btn-primary" onclick="window.location.reload()">Recargar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- External & Local Pure Vanilla Scripts (NO Vite/npm bundle in game code) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="./assets/aistudio/Box2dWeb.min_161c2409.js"></script>
+    <script src="./assets/aistudio/Three_893df945.js"></script>
+
+    <script defer src="./js/prng.js"></script>
+    <script defer src="./js/audio.js"></script>
+    <script defer src="./js/maze-infinite.js"></script>
+    <script defer src="./js/peer-net.js"></script>
+    <script defer src="./js/game-engine.js"></script>
+    <script defer src="./js/admin-dashboard.js"></script>
+    <script defer src="./js/ui.js"></script>
+    <script defer src="./js/pwa.js"></script>
+  </body>
+</html>
